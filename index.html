@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Brevis Quiz</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#7c3aed;--muted:#94a3b8;--glass:rgba(255,255,255,0.04)}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071029 0%, #071a2a 100%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:28px}
+    .container{width:820px;max-width:95%;background:var(--card);border-radius:14px;padding:26px;box-shadow:0 8px 30px rgba(2,6,23,0.6);}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{color:var(--muted);margin:0 0 18px}
+    .question{background:var(--glass);padding:18px;border-radius:10px;margin-bottom:14px}
+    .qtext{font-weight:600;margin-bottom:10px}
+    .options label{display:block;padding:10px;border-radius:8px;margin-bottom:8px;background:transparent;cursor:pointer;border:1px solid rgba(255,255,255,0.03)}
+    input[type=radio]{margin-right:10px}
+    .controls{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+    button{background:var(--accent);border:0;padding:10px 14px;border-radius:9px;color:white;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);}
+    .result{background:linear-gradient(90deg, rgba(124,58,237,0.12), rgba(16,185,129,0.06));padding:18px;border-radius:10px;margin-top:14px;color:#e6eef8}
+    .github{display:inline-block;margin-top:12px}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    .progress{height:8px;background:rgba(255,255,255,0.03);border-radius:999px;overflow:hidden;margin:12px 0}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#06b6d4);width:0%}
+    @media(max-width:520px){.controls{flex-direction:column-reverse}button{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Brevis Quick Quiz</h1>
+    <p class="lead">10 questions about verifiable computing and Brevis. Pick one answer per question then submit to see your score. The "View on GitHub" button opens a repo where you can host this file.</p>
+
+    <div id="quiz"></div>
+
+    <div class="controls">
+      <button id="prev" class="ghost">Previous</button>
+      <button id="next">Next</button>
+      <button id="submit" style="display:none">Submit</button>
+    </div>
+
+    <div class="progress" aria-hidden><i id="bar"></i></div>
+
+    <div id="resultArea"></div>
+
+    <footer>Made for you by ChatGPT • Replace the GitHub URL in the code with your repo to link to your project</footer>
+  </div>
+
+  <script>
+    const questions = [
+      {q: 'What is the main reason Ethereum transactions are expensive',
+       a:['Validators use outdated hardware','Every validator re executes the same computation','Gas prices are set by miners manually','Blocks are mined too slowly'],
+       correct:1},
+      {q: 'Why can\'t smart contracts easily access historical data',
+       a:['The data is stored off chain','Ethereum deletes old blocks','Reading large history costs too much gas','Validators block the request'],
+       correct:2},
+      {q: 'What does Brevis use to prove off chain computation is correct',
+       a:['Hash overlays','Mathematical proofs','Oracle signatures','Validator approvals'],
+       correct:1},
+      {q: 'What language do developers use to write programs for Pico zkVM',
+       a:['Python','Rust','C++','Solidity'],
+       correct:1},
+      {q: 'What makes Pico Prism important for Ethereum scaling',
+       a:['It removes gas fees completely','It proves entire blocks in real time','It replaces validators','It produces new consensus rules'],
+       correct:1},
+      {q: 'What is one major benefit of verifiable computing',
+       a:['Validators stop participating','Computation becomes trustless and cheaper','Block size becomes infinite','Nodes automatically upgrade'],
+       correct:1},
+      {q: 'Which feature becomes possible with the ZK Data Coprocessor',
+       a:['Private keys recovery','Volume based trading discounts','Reversing transactions','Issuing new tokens automatically'],
+       correct:1},
+      {q: 'What was the biggest limitation of old zkVM designs',
+       a:['They could only run on phones','Slow proving or limited flexibility','They required 1000 GPUs','They only worked on Bitcoin'],
+       correct:1},
+      {q: 'Why do DeFi protocols treat all users the same today',
+       a:['Users prefer equal systems','Chains cannot compute personalized logic cheaply','Wallets cannot track history','KYC rules block personalization'],
+       correct:1},
+      {q: 'What makes Brevis different from many ZK projects',
+       a:['It works only on testnets','It focuses on NFTs','It is already running in real production systems','It is a hardware company'],
+       correct:2}
+    ];
+
+    const state = { idx:0, answers: Array(questions.length).fill(null) };
+
+    const quizEl = document.getElementById('quiz');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    const submitBtn = document.getElementById('submit');
+    const resultArea = document.getElementById('resultArea');
+    const bar = document.getElementById('bar');
+
+    function render(){
+      const q = questions[state.idx];
+      quizEl.innerHTML = `\n        <div class="question">\n          <div class="qtext">${state.idx+1}. ${escapeHtml(q.q)}</div>\n          <div class="options">\n            ${q.a.map((opt,i)=>`<label><input type=radio name=opt value=${i} ${state.answers[state.idx]===i? 'checked':''}/> ${escapeHtml(opt)}</label>`).join('')}\n          </div>\n        </div>\n      `;
+
+      prevBtn.style.display = state.idx===0? 'none' : 'inline-block';
+      nextBtn.style.display = state.idx===questions.length-1? 'none' : 'inline-block';
+      submitBtn.style.display = state.idx===questions.length-1? 'inline-block' : 'none';
+
+      document.querySelectorAll('input[name=opt]').forEach(r=>r.addEventListener('change', e=>{
+        state.answers[state.idx] = parseInt(e.target.value,10);
+      }));
+
+      const pct = Math.round((state.idx / (questions.length-1)) * 100);
+      bar.style.width = pct + '%';
+    }
+
+    function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));}
+
+    prevBtn.addEventListener('click',()=>{ state.idx = Math.max(0,state.idx-1); render(); });
+    nextBtn.addEventListener('click',()=>{ state.idx = Math.min(questions.length-1,state.idx+1); render(); });
+
+    submitBtn.addEventListener('click', ()=>{
+      // compute score
+      let score = 0;
+      const missing = [];
+      for(let i=0;i<questions.length;i++){
+        if(state.answers[i] === null) missing.push(i+1);
+        if(state.answers[i] === questions[i].correct) score++;
+      }
+
+      // result UI
+      resultArea.innerHTML = '';
+      const resultBox = document.createElement('div');
+      resultBox.className = 'result';
+      resultBox.innerHTML = `<strong>Your score ${score} / ${questions.length}</strong><div style="margin-top:8px;color:var(--muted)">${score>=8? 'Great job' : score>=5? 'Nice try' : 'Keep learning'}</div>`;
+
+      const detail = document.createElement('div');
+      detail.style.marginTop = '10px';
+      detail.innerHTML = '<em>Correct answers</em><ol>' + questions.map((q,idx)=>`<li>${escapeHtml(q.a[q.correct])}</li>`).join('') + '</ol>';
+      resultBox.appendChild(detail);
+
+      // GitHub link button
+      const gh = document.createElement('a');
+      gh.className = 'github';
+      gh.href = 'https://github.com/your-username/brevis-quiz'; // replace with your repo
+      gh.target = '_blank';
+      gh.rel = 'noopener noreferrer';
+      gh.innerHTML = '<button>View on GitHub</button>';
+
+      resultBox.appendChild(gh);
+
+      // show missing answers note
+      if(missing.length){
+        const warn = document.createElement('div');
+        warn.style.marginTop = '10px';
+        warn.style.color = '#ffb86b';
+        warn.textContent = 'You left questions ' + missing.join(', ') + ' unanswered they were treated as wrong';
+        resultBox.appendChild(warn);
+      }
+
+      resultArea.appendChild(resultBox);
+
+      // jump to bottom
+      resultBox.scrollIntoView({behavior:'smooth'});
+    });
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
